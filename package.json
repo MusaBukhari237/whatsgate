@@ -1,0 +1,33 @@
+{
+  "name": "whatsgate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Give your AI apps controlled access to your WhatsApp accounts, with per-account permissions and a blocklist. Local, Windows, MCP.",
+  "scripts": {
+    "start": "node bridge.mjs",
+    "test": "node verify.mjs"
+  },
+  "keywords": [
+    "whatsapp",
+    "mcp",
+    "claude",
+    "codex",
+    "ai",
+    "agent"
+  ],
+  "author": "Musa Bukhari",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "qrcode": "1.5.4",
+    "whatsapp-web.js": "1.34.8",
+    "zod": "4.6.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MusaBukhari237/whatsgate"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

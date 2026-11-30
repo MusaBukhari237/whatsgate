@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Whatsgate</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/owner.css">
+  <script src="/owner.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/icon.png" alt="" width="28" height="28"> Whatsgate</div>
+    <nav>
+      <button data-tab="accounts" class="tab" aria-current="page">Accounts</button>
+      <button data-tab="blocklist" class="tab">Blocklist</button>
+      <button data-tab="activity" class="tab">Activity</button>
+      <button data-tab="connect" class="tab">Connect AI</button>
+      <button data-tab="settings" class="tab">Settings</button>
+    </nav>
+    <div class="sync"><span id="sync-status"></span><button id="sync" class="quiet">Update AI now</button></div>
+  </header>
+  <p id="notice" role="status"></p>
+  <main>
+    <section id="tab-accounts">
+      <div id="accounts" class="grid"></div>
+      <form id="add-account" class="card add">
+        <h2>Add an account</h2>
+        <label>Name <input name="label" required maxlength="60" placeholder="Sales line"></label>
+        <label>Number with country code <input name="number" required inputmode="tel" placeholder="+1 555 123 4567"></label>
+        <label>AI access <select name="access" data-options="access"></select></label>
+        <label>Care level <select name="caution" data-options="caution"></select></label>
+        <label>Actions per 10 minutes <input name="limit" type="number" min="1" max="500" value="30"></label>
+        <label>Notes for the AI <textarea name="notes" rows="2" maxlength="1000" placeholder="What this number is for"></textarea></label>
+        <button type="submit" class="primary">Add and show QR</button>
+      </form>
+    </section>
+
+    <section id="tab-blocklist" hidden>
+      <form id="add-block" class="card row">
+        <label>Number or group ID <input name="target" required placeholder="+1 555 123 4567"></label>
+        <label>Name <input name="name" maxlength="80" placeholder="Optional"></label>
+        <label>Applies to <select name="scope" id="block-scope"></select></label>
+        <label>Block <select name="block" data-options="block"></select></label>
+        <button type="submit" class="primary">Add to blocklist</button>
+      </form>
+      <div class="chips" id="block-filter"></div>
+      <div class="card"><table id="blocklist"><thead><tr><th>Who</th><th>Applies to</th><th>Blocks</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="hint">Whatsgate enforces this list on every AI request. "All accounts" entries appear under every account's filter too.</p>
+    </section>
+
+    <section id="tab-activity" hidden>
+      <div id="history"></div>
+    </section>
+
+    <section id="tab-connect" hidden>
+      <div class="grid" id="connect"></div>
+      <div class="card">
+        <h2>Any other MCP app</h2>
+        <p class="muted">Cursor, VS Code, Windsurf and similar apps take this server entry. T3 Code and other apps built on Claude Code or Codex use the connections above.</p>
+        <pre id="mcp-json"></pre>
+        <p class="hint">Also give that app the rules in <code>~/.claude/skills/whatsgate/SKILL.md</code>, which appears once Claude Code or Codex is connected.</p>
+      </div>
+    </section>
+
+    <section id="tab-settings" hidden>
+      <form id="settings" class="card wide">
+        <h2>About you</h2>
+        <label>Your name, as the AI should call you <input name="ownerName" maxlength="80" placeholder="Alex"></label>
+        <label>Extra rules for the AI <textarea name="instructions" rows="7" maxlength="6000" placeholder="For example: never message clients after 9 pm."></textarea></label>
+        <div class="buttons"><button type="submit" class="primary">Save</button></div>
+      </form>
+      <div class="card wide">
+        <h2>Move to another PC</h2>
+        <p class="muted">Export your accounts, permissions, blocklist and rules, then import them into Whatsgate on the other PC. Each PC links its own WhatsApp sessions, so scan the QR codes again there.</p>
+        <div class="buttons">
+          <button id="export" type="button">Export settings</button>
+          <label class="button">Import settings <input id="import" type="file" accept=".json,application/json" hidden></label>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
