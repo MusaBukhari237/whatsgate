@@ -2,6 +2,8 @@
 
 # Whatsgate
 
+[![M8ven Verified](https://m8ven.ai/badge/mcp/musabukhari237-whatsgate-7s8sm3?variant=verified&v=4dd2d80bffd49b9d448a41cb9144051e)](https://m8ven.ai/mcp/musabukhari237-whatsgate-7s8sm3?s=readme)
+
 **Give Claude Code, Codex and other AI apps controlled access to your WhatsApp accounts.** Whatsgate runs on your Windows PC, links your accounts by QR code, and lets you decide per account what AI may do, who it may never read or message, and how careful it must be.
 
 - **Several accounts.** Personal, business, an agent or outreach number: add as many as you like.
