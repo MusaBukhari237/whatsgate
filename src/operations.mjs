@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { mkdtemp, realpath, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -19,6 +19,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS actions (
 )`);
 if (db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('actions') WHERE name = 'account'").get()?.n === 0) {
   db.exec("ALTER TABLE actions ADD COLUMN account TEXT NOT NULL DEFAULT 'business'");
+}
+if (db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('actions') WHERE name = 'connection'").get()?.n === 0) {
+  db.exec("ALTER TABLE actions ADD COLUMN connection TEXT");
 }
 db.exec(`
   UPDATE actions SET status = 'uncertain', result = 'The bridge stopped during this action.' WHERE status = 'sending';
@@ -115,6 +118,18 @@ async function sendableFile(input) {
   return { path, size: info.size };
 }
 
+// Remote AI apps cannot point at a file on this machine, so they send the file itself.
+async function uploadedFile(args) {
+  if (typeof args.data !== 'string' || args.data.length > 22_000_000) throw fail(413, 'Files sent as data are limited to 16 MiB.');
+  const name = basename(required(args.filename, 'file name', 200)).replace(/[^\w.\- ]/g, '_');
+  const buffer = Buffer.from(args.data, 'base64');
+  if (!buffer.length) throw fail(400, 'The file data is empty or not base64.');
+  const dir = await mkdtemp(join(state, 'uploads-'));
+  const path = join(dir, name);
+  await writeFile(path, buffer);
+  return { path, size: buffer.length };
+}
+
 async function send(client, chatId, content, options) {
   const message = await client.sendMessage(chatId, content, { sendSeen: false, linkPreview: false, ...options });
   const messageId = idOf(message?.id);
@@ -138,7 +153,7 @@ const prepare = {
   },
   async send_file(client, args) {
     const target = await recipient(client, args);
-    const file = await sendableFile(args.path);
+    const file = args.data !== undefined ? await uploadedFile(args) : await sendableFile(args.path);
     const caption = args.caption === undefined ? undefined : required(args.caption, 'caption', 4000);
     const asDocument = args.asDocument === true;
     return {
@@ -260,11 +275,13 @@ function touched(job) {
   return ids.filter(Boolean);
 }
 
-async function write(args) {
+async function write(args, context = {}) {
   const account = args.account;
   if (!accountConfig(account)) throw fail(400, 'Unknown account.');
   if (!canWrite(account)) throw fail(403, `The owner has not allowed AI to send or change anything on ${accountConfig(account).label}.`);
-  if (!['user', 'senior_model'].includes(args.approvedBy) || typeof args.approval !== 'string' ||
+  if (context.ownerApproved) {
+    args = { ...args, approvedBy: 'owner_app', approval: `Approved by the owner in the Whatsgate app (request ${context.ownerApproved})` + (args.approval ? `. AI said: ${String(args.approval).slice(0, 600)}` : '') };
+  } else if (!['user', 'senior_model'].includes(args.approvedBy) || typeof args.approval !== 'string' ||
       !args.approval.trim() || args.approval.length > 1000) {
     throw fail(400, 'Get approval first: confirm with the user in chat (or a senior model review for small models), then state it in approvedBy and approval.');
   }
@@ -292,9 +309,9 @@ async function write(args) {
     throw fail(429, `Safety limit reached: ${max} actions on this account in ${Math.round(timing.rateWindow / 60_000)} minutes. Tell the user.`);
   }
   const id = randomUUID();
-  db.prepare(`INSERT INTO actions (id, created, action, fingerprint, target, details, approvedBy, approval, status, result, account)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sending', NULL, ?)`)
-    .run(id, now, args.action, fingerprint, target, details, args.approvedBy, args.approval, account);
+  db.prepare(`INSERT INTO actions (id, created, action, fingerprint, target, details, approvedBy, approval, status, result, account, connection)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sending', NULL, ?, ?)`)
+    .run(id, now, args.action, fingerprint, target, details, args.approvedBy, args.approval, account, context.connectionName ?? null);
 
   const outcome = queue.then(async () => {
     let status = 'done';
@@ -321,15 +338,18 @@ async function write(args) {
   return outcome;
 }
 
-export function history(limit) {
-  return db.prepare('SELECT id, created, account, action, target, details, approvedBy, approval, status, result FROM actions ORDER BY created DESC LIMIT ?')
-    .all(limitOf(limit))
+export function history(limit, accounts) {
+  const rows = db.prepare('SELECT id, created, account, connection, action, target, details, approvedBy, approval, status, result FROM actions ORDER BY created DESC LIMIT ?')
+    .all(accounts ? 200 : limitOf(limit, 30))
+    .filter((row) => !accounts || accounts.includes(row.account))
+    .slice(0, accounts ? limitOf(limit) : 200);
+  return rows
     .map((row) => ({ ...row, target: JSON.parse(row.target), details: JSON.parse(row.details), result: JSON.parse(row.result ?? 'null') }));
 }
 
-export async function operate(op, args) {
-  if (op === 'write') return write(args);
-  if (op === 'history') return history(args.limit);
+// Permission checks for each AI connection happen in tools.mjs before this runs.
+export async function operate(op, args, context = {}) {
+  if (op === 'write') return write(args, context);
   const account = args.account;
   if (!accountConfig(account)) throw fail(400, 'Unknown account.');
   // Send-only accounts may list chat names to find a recipient, but not read anything.
@@ -400,7 +420,13 @@ export async function operate(op, args) {
       }[media.mimetype.split(';')[0]] ?? '.bin';
       const path = join(dir, randomUUID() + extension);
       writeFileSync(path, Buffer.from(media.data, 'base64'), { flag: 'wx' });
-      return { path, mimetype: media.mimetype, originalName: media.filename };
+      const result = { path, mimetype: media.mimetype, originalName: media.filename, size: Math.floor(media.data.length * 3 / 4) };
+      // AI apps on another machine cannot open the saved path, so they can ask for the data itself.
+      if (args.includeData === true) {
+        if (media.data.length > 14_000_000) throw fail(413, 'Attachments returned as data are limited to 10 MiB. Ask the owner for the file instead.');
+        result.data = media.data;
+      }
+      return result;
     }
     default:
       throw fail(404, 'Unknown operation.');

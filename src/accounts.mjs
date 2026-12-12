@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import whatsapp from 'whatsapp-web.js';
+import { events } from './approvals.mjs';
 import { dashboardUrl, fail, idOf, log, root, state, within } from './common.mjs';
 import { accountConfig, config } from './config.mjs';
 import { notify } from './notify.mjs';
@@ -27,7 +28,10 @@ const entry = (name) => (accounts[name] ??= {
 });
 
 function set(account, phase, reason) {
-  if (account.phase !== phase) log(`${account.name}: ${phase}`);
+  if (account.phase !== phase) {
+    log(`${account.name}: ${phase}`);
+    queueMicrotask(() => events.emit('change', { type: 'account', id: account.name, phase }));
+  }
   account.phase = phase;
   account.reason = reason;
   account.since = Date.now();
@@ -75,13 +79,17 @@ function start(name) {
   clearTimeout(account.timer);
   const generation = ++account.generation;
   const executablePath = [
+    process.env.WHATSGATE_CHROME, process.env.PUPPETEER_EXECUTABLE_PATH,
     join(process.env.ProgramFiles ?? 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
     join(process.env['ProgramFiles(x86)'] ?? 'C:/Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe'),
     join(process.env.LOCALAPPDATA ?? root, 'Google/Chrome/Application/chrome.exe'),
-  ].find(existsSync);
+    '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
+  ].filter(Boolean).find(existsSync);
+  // Containers have no user namespaces for Chrome's sandbox; the container is the boundary there.
+  const args = process.platform === 'linux' ? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] : [];
   const client = new whatsapp.Client({
     authStrategy: new Auth({ clientId: name, dataPath: sessions }),
-    puppeteer: { headless: true, executablePath },
+    puppeteer: { headless: true, executablePath, args },
   });
   account.client = client;
   set(account, 'starting');
@@ -89,6 +97,7 @@ function start(name) {
   const on = (event, handler) => client.on(event, (...args) => { if (current()) handler(...args); });
   on('qr', (qr) => {
     account.qr = qr;
+    events.emit('change', { type: 'account', id: name, phase: 'qr' });
     if (account.phase !== 'qr') set(account, 'qr');
     if (linked[name] && !account.alerted) alert(name, 'is logged out', 'Click to open the dashboard, then scan the QR code.');
   });

@@ -1,19 +1,22 @@
 {
   "name": "whatsgate",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Give your AI apps controlled access to your WhatsApp accounts, with per-account permissions and a blocklist. Local, Windows, MCP.",
+  "description": "Let AI apps use your WhatsApp under your control: per-AI permissions, approvals in the app, MCP, OAuth. Runs on Windows or any server with Docker.",
   "scripts": {
-    "start": "node bridge.mjs",
-    "test": "node verify.mjs"
+    "start": "node src/server.mjs",
+    "test": "node test/verify.mjs",
+    "mcp": "node src/mcp.mjs"
   },
   "keywords": [
     "whatsapp",
     "mcp",
     "claude",
+    "chatgpt",
     "codex",
     "ai",
-    "agent"
+    "agent",
+    "oauth"
   ],
   "author": "Musa Bukhari",
   "license": "MIT",
@@ -29,5 +32,8 @@
   },
   "engines": {
     "node": ">=22.5"
+  },
+  "bin": {
+    "whatsgate-mcp": "src/mcp.mjs"
   }
 }

@@ -3,9 +3,14 @@ import { log } from './common.mjs';
 
 // Windows shows toasts only for a registered app ID, so this borrows Windows PowerShell's.
 const appId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';
-const xmlText = (value) => value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const xmlText = (value) => String(value).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// Open owner apps (web or desktop) show their own notifications. The service only
+// raises a Windows toast when none is open.
+export const watchers = { count: 0 };
 
 export function notify(title, body, url) {
+  if (process.platform !== 'win32') return undefined;
   const xml = `<toast activationType="protocol" launch="${xmlText(url)}"><visual><binding template="ToastGeneric">` +
     `<text>${xmlText(title)}</text><text>${xmlText(body)}</text></binding></visual></toast>`;
   const script = [
@@ -23,4 +28,10 @@ export function notify(title, body, url) {
   child.on('error', (error) => log(`notification failed: ${error.message}`));
   child.on('exit', (code) => { if (code) log(`notification failed with exit code ${code}`); });
   return child;
+}
+
+export function notifyApproval(request) {
+  if (watchers.count > 0) return;
+  const what = [request.summary?.title, request.summary?.targetName ?? request.summary?.target].filter(Boolean).join(': ');
+  notify(`${request.connectionName} needs your approval`, `${what} (${request.account}). Open Whatsgate to approve or reject.`, 'whatsgate://approvals');
 }
