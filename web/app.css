@@ -387,6 +387,8 @@ details[open] > :not(summary) { margin-top: 0.9rem; }
 .name-form { display: flex; align-items: center; gap: 0.5rem; max-width: 28rem; margin: 2rem auto 0; padding: 0.45rem 0.45rem 0.45rem 1.4rem; border-radius: 999px; }
 .name-form input { border: 0; background: transparent; padding: 0; min-height: 3rem; font-size: 1.1rem; }
 .name-form input:focus { background: transparent; }
+.name-form input:focus-visible { outline: none; }
+.name-form:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 @media (max-width: 60rem) { .welcome .samples { display: none; } }
 @keyframes sample-in { from { opacity: 0; transform: translateY(40px) scale(0.9); } }
 @keyframes float-about { to { transform: translateY(-14px); } }

@@ -90,7 +90,7 @@ const ART = {
 };
 function pic(art, { tag = 'div', cls = '', href, onclick, kicker, title, text, actions, heading = 'h2', style = '' } = {}) {
   return h(tag, { class: `pic ${cls}`, href, onclick, style: `--a:${ART[art]};${style}` },
-    h('img', { class: 'art', src: `/art/${art}.webp`, alt: '', loading: 'lazy' }),
+    h('img', { class: 'art', src: `/art/${art}.webp`, alt: '' }),
     h('div', { class: 'body' }, kicker ? h('span', { class: 'kicker' }, kicker) : null, h(heading, {}, title), text ? h('p', {}, text) : null,
       actions ? h('div', { class: 'row', style: 'margin-top:0.6rem' }, actions) : null));
 }
