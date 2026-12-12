@@ -1,7 +1,8 @@
 # Generates Whatsgate's art with the local gpt-image-2 server. Run from design/: py gen.py
 import subprocess, sys, os
 from concurrent.futures import ThreadPoolExecutor
-G = "C:/Users/musab/.claude/skills/local-image-gen/scripts/gen_image.py"
+import os
+G = os.environ.get("IMAGE_GEN_SCRIPT", "gen_image.py")  # any script that takes a prompt and writes a PNG
 ST = ("Premium glossy 3D render, one single large object floating in the centre filling about 60 percent of the frame, made of frosted translucent glass "
       "and smooth satin plastic with soft rounded edges, gentle studio rim light, soft shadow below, shallow depth, seamless smooth gradient backdrop, "
       "playful but refined, no text, no letters, no numbers, no logos, no people. Object: %s. Backdrop gradient: %s.")

@@ -90,6 +90,7 @@ function start() {
       else simpleNote(approve ? 'Approved' : 'Rejected', request ? `${request.connectionName}: ${request.summary?.title ?? request.tool}` : '', '#/approvals', true);
       return;
     }
+    if (parts[0] === 'quick') return toggleQuick(true);
     const routes = { approvals: '#/approvals', accounts: '#/accounts', ai: '#/ai', activity: '#/activity', remote: '#/remote', settings: '#/settings' };
     if (parts[0] === 'open') return showMain(routes[parts[1]] ?? '#/home');
     if (routes[parts[0]]) return showMain(routes[parts[0]]);
@@ -766,10 +767,11 @@ function start() {
     syncLoginItem();
     if (process.platform === 'win32' && app.isPackaged) {
       app.setUserTasks([
+        ['Quick approvals', 'quick', 'Approve or reject requests from a small popup'],
         ['Approvals', 'approvals', 'Requests waiting for your answer'],
         ['WhatsApp accounts', 'accounts', 'Link and manage accounts'],
         ['Connect an AI', 'ai', 'Add Claude, ChatGPT, Codex and others'],
-      ].map(([title, route, description]) => ({ program: process.execPath, arguments: `whatsgate://open/${route}`, iconPath: process.execPath, iconIndex: 0, title, description })));
+      ].map(([title, route, description]) => ({ program: process.execPath, arguments: route === 'quick' ? 'whatsgate://quick' : `whatsgate://open/${route}`, iconPath: process.execPath, iconIndex: 0, title, description })));
     }
     refreshChrome();
     if (settings.checkUpdates) { setTimeout(() => checkUpdates(false), 15_000); setInterval(() => { if (settings.checkUpdates) checkUpdates(false); }, 6 * 3600_000); }

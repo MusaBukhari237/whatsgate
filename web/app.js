@@ -200,8 +200,8 @@ function tellDesktop() {
   const d = state.data;
   desktop.update({
     mode: d.mode, version: d.version, publicUrl: d.publicUrl || '', tunnel: d.tunnel ? { provider: d.tunnel.provider, running: Boolean(d.tunnel.running), url: d.tunnel.url || '' } : undefined,
-    pending: d.approvals.filter((a) => a.status === 'pending').map((a) => ({ id: a.id, connectionName: a.connectionName, connectionKind: a.connectionKind, account: a.account, accountName: d.accounts.find((x) => x.id === a.account)?.name ?? a.account, kind: a.kind, tool: a.tool, summary: a.summary, created: a.created, expires: a.expires })),
-    accounts: d.accounts.map((a) => ({ id: a.id, name: a.name, phone: a.phone, ready: Boolean(a.ready), phase: a.phase })),
+    pending: d.approvals.filter((a) => a.status === 'pending').map((a) => ({ id: a.id, connectionName: a.connectionName, connectionKind: a.connectionKind, account: a.account, accountName: d.accounts.find((x) => x.id === a.account)?.label ?? a.account, kind: a.kind, tool: a.tool, summary: a.summary, created: a.created, expires: a.expires })),
+    accounts: d.accounts.map((a) => ({ id: a.id, name: a.label, phone: a.number, ready: Boolean(a.ready), phase: a.phase })),
     connections: d.connections.map((c) => ({ id: c.id, name: c.name, kind: c.kind, paused: Boolean(c.paused), lastUsed: c.lastUsed })),
   });
 }
@@ -228,7 +228,7 @@ function notifyApproval(request) {
   const title = `${request.connectionName} needs your approval`;
   const body = [request.summary?.title, request.summary?.targetName ?? request.summary?.target].filter(Boolean).join(': ');
   toast(`${title}. ${body}`);
-  if (desktop?.notify) desktop.notify({ id: request.id, connectionName: request.connectionName, kind: request.kind, tool: request.tool, summary: request.summary, accountName: state.data?.accounts.find((a) => a.id === request.account)?.name ?? request.account });
+  if (desktop?.notify) desktop.notify({ id: request.id, connectionName: request.connectionName, kind: request.kind, tool: request.tool, summary: request.summary, accountName: state.data?.accounts.find((a) => a.id === request.account)?.label ?? request.account });
   else if ('Notification' in window && Notification.permission === 'granted') {
     const note = new Notification(title, { body, icon: '/icon-512.png', tag: request.id, requireInteraction: true });
     note.onclick = () => { window.focus(); location.hash = '#/approvals'; note.close(); };

@@ -62,7 +62,8 @@ const left = (time) => { const m = Math.max(0, Math.round((time - Date.now()) / 
 const toggle = (key, title, hint) => h('div', { class: 'setting' },
   h('div', { class: 'text' }, h('b', {}, title), hint ? h('span', {}, hint) : null),
   h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: Boolean(state.settings[key]), onchange: async (e) => { if (!(await call(null, 'setSetting', key, e.currentTarget.checked))) e.currentTarget.checked = !e.currentTarget.checked; } }), h('span')));
-const logo = () => h('img', { src: 'icon.svg', alt: '' });
+const logo = () => h('img', { src: 'icon.png', alt: '', class: 'logo' });
+const art = (name) => h('img', { src: `assets/${name}.webp`, alt: '', class: 'art-thumb' });
 const root = () => document.getElementById('root');
 
 // ---------- Welcome: choose where Whatsgate runs ----------
@@ -100,7 +101,7 @@ function welcomeView() {
       h('p', { class: 'muted' }, 'Let your AI apps use your WhatsApp, with you in control: you choose what each AI can read or send, and approve requests from your notifications.')),
     h('div', { class: 'stack' },
       local.supported ? h('button', { class: 'choice', onclick: runLocal },
-        h('span', { class: 'badge-icon' }, icon('pc')),
+        art('pc'),
         h('span', { class: 'grow' },
           h('b', {}, local.installed ? 'Use Whatsgate on this PC' : 'Run Whatsgate on this PC'),
           h('span', { class: 'muted' }, local.installed
@@ -110,8 +111,8 @@ function welcomeView() {
         h('span', { class: 'faint' }, '›')) : null,
       h('form', { class: 'card stack', onsubmit: connect },
         h('div', { class: 'row', style: 'gap:16px;align-items:flex-start' },
-          h('span', { class: 'badge-icon', style: 'width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:var(--info-soft);color:var(--info);flex:none' }, icon('cloud')),
-          h('div', { class: 'grow' }, h('b', { style: 'font-size:16px;font-weight:640' }, 'Connect to a Whatsgate server'),
+          art('server'),
+          h('div', { class: 'grow' }, h('b', { class: 'choice-title' }, 'Connect to a Whatsgate server'),
             h('p', { class: 'muted small' }, 'Use Whatsgate running on your VPS or another computer. Nothing is installed here; this app is just the window, the tray and the notifications.'))),
         h('label', { class: 'field' }, 'Server address', urlInput),
         h('label', { class: 'field' }, nameInput),
@@ -167,7 +168,8 @@ function offlineView() {
   const s = state;
   const local = s.current?.local;
   return h('div', { class: 'center' }, h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, logo(), h('div', {}, h('h2', {}, `Can't reach ${s.current?.name ?? 'Whatsgate'}`), h('p', { class: 'faint small mono' }, local ? 'This PC' : s.current?.url ?? ''))),
+    art('remote'),
+    h('div', { class: 'row' }, h('div', {}, h('h2', {}, `Can't reach ${s.current?.name ?? 'Whatsgate'}`), h('p', { class: 'faint small mono' }, local ? 'This PC' : s.current?.url ?? ''))),
     h('div', { class: 'callout warn' }, s.offline?.reason || 'No answer.'),
     h('p', { class: 'muted small' }, local
       ? 'The Whatsgate service on this PC is not answering. Start it, or open the log to see why it stopped.'
@@ -275,16 +277,17 @@ async function withProgress(button, action) {
 }
 
 function shortcutInput() {
-  const input = h('input', { type: 'text', readOnly: true, value: state.settings.quickShortcut || 'None', style: 'width:200px;text-align:center;cursor:pointer' });
+  const pretty = (value) => (value ? value.replace('CommandOrControl', 'Ctrl').replace('Super', 'Win').split('+').join(' + ') : 'None');
+  const input = h('input', { type: 'text', readOnly: true, value: pretty(state.settings.quickShortcut), style: 'width:200px;text-align:center;cursor:pointer' });
   input.addEventListener('keydown', async (e) => {
     e.preventDefault();
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-    if (e.key === 'Backspace' || e.key === 'Delete') { await call(null, 'setSetting', 'quickShortcut', ''); input.value = 'None'; return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') { await call(null, 'setSetting', 'quickShortcut', ''); input.value = pretty(''); return; }
     const parts = [e.ctrlKey && 'CommandOrControl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
     if (!parts.length) return toast('Use Ctrl or Alt with a key.', true);
     const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     const value = [...parts, key].join('+');
-    if (await call(null, 'setSetting', 'quickShortcut', value)) { input.value = value; toast('Shortcut saved'); }
+    if (await call(null, 'setSetting', 'quickShortcut', value)) { input.value = pretty(value); toast('Shortcut saved'); }
   });
   return input;
 }
@@ -305,12 +308,12 @@ function quickView() {
           h('button', { class: 'danger', onclick: (e) => decide(e.currentTarget, r.id, false) }, 'Reject'),
           r.kind === 'read' ? h('button', { title: 'Approve and allow more reads by this AI on this account for 30 minutes', onclick: (e) => decide(e.currentTarget, r.id, true, 30) }, '30 min') : null,
           h('button', { class: 'primary', onclick: (e) => decide(e.currentTarget, r.id, true) }, icon('check'), r.kind === 'send' ? 'Send' : 'Approve')))))
-    : [h('div', { class: 'empty' }, h('div', {}, h('div', { class: 'tickmark' }, icon('check')), h('b', {}, 'Nothing waiting'),
+    : [h('div', { class: 'empty' }, h('div', {}, h('img', { src: 'assets/approve.webp', alt: '', class: 'empty-art' }), h('b', {}, 'Nothing waiting'),
       h('p', { class: 'small' }, s.live.signedIn ? 'When an AI asks for approval, it shows up here.' : s.current ? 'Open Whatsgate and sign in to see requests.' : 'Open Whatsgate to set it up.')))];
   return h('div', { class: 'quickbox' },
     h('div', { class: 'quickhead stack', style: 'gap:8px' },
       h('div', { class: 'spread' },
-        h('div', { class: 'row', style: 'gap:8px' }, h('img', { src: 'icon.svg', alt: '', width: 22, height: 22 }), h('b', {}, 'Approvals'), pending.length ? h('span', { class: 'pill warn' }, String(pending.length)) : null),
+        h('div', { class: 'row', style: 'gap:8px' }, h('img', { src: 'icon.png', alt: '', width: 26, height: 26, style: 'border-radius:8px' }), h('b', {}, 'Approvals'), pending.length ? h('span', { class: 'pill warn' }, String(pending.length)) : null),
         h('button', { class: 'ghost icon', title: 'Close', onclick: () => call(null, 'closeWindow', 'quick') }, icon('x'))),
       accounts.length ? h('div', { class: 'chips' }, accounts.map((a) => h('span', { class: 'chip', title: a.phone ? `+${a.phone}` : '' }, h('span', { class: `dot ${a.ready ? 'ok' : a.phase === 'qr' || a.phase === 'wrong_number' ? 'bad' : 'warn'}` }), a.name))) : null,
       s.snoozed ? h('div', { class: 'callout warn small', style: 'padding:6px 10px' }, 'Notifications are paused. ', h('a', { onclick: () => call(null, 'snooze', 0) }, 'Turn on')) : null),
