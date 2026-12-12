@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -90,6 +91,9 @@ function start(name) {
   const client = new whatsapp.Client({
     authStrategy: new Auth({ clientId: name, dataPath: sessions }),
     puppeteer: { headless: true, executablePath, args },
+    // Small servers can take well over 30 seconds to load WhatsApp Web.
+    authTimeoutMs: 120_000,
+    ...(process.platform === 'linux' ? { userAgent: linuxUserAgent(executablePath) } : {}),
   });
   account.client = client;
   set(account, 'starting');
@@ -127,6 +131,18 @@ function start(name) {
       return recover(name, 'The browser failed to start');
     },
   );
+}
+
+// WhatsApp Web turns away headless Chromium on Linux unless it presents itself as the same Chrome version
+// it really is, so the user agent carries the installed browser's own major version.
+let userAgent;
+function linuxUserAgent(executablePath) {
+  if (!userAgent) {
+    let major = 140;
+    try { major = Number(/(\d+)\./.exec(execFileSync(executablePath, ['--version'], { encoding: 'utf8', timeout: 10_000 }))?.[1]) || major; } catch {}
+    userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  }
+  return userAgent;
 }
 
 export async function recover(name, reason, { wipe = false, immediate = false } = {}) {

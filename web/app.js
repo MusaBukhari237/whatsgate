@@ -158,8 +158,38 @@ let refreshTimer;
 let refreshing;
 async function refresh() {
   if (!state.info?.authenticated) return;
-  refreshing ??= api('dashboard').then((data) => { state.data = data; render(); }).finally(() => { refreshing = undefined; });
+  refreshing ??= api('dashboard').then((data) => { state.data = data; render(); tellDesktop(); }).finally(() => { refreshing = undefined; });
   return refreshing;
+}
+
+// ---------- Whatsgate Desktop ----------
+// Inside the desktop app this page is the only thing that talks to the server: it reports what is
+// pending to the app (tray, badge, quick approvals) and carries out the owner's answers from it.
+const desktop = window.whatsgateDesktop;
+function tellDesktop() {
+  if (!desktop?.update || !state.data) return;
+  const d = state.data;
+  desktop.update({
+    mode: d.mode, version: d.version, publicUrl: d.publicUrl || '', tunnel: d.tunnel ? { provider: d.tunnel.provider, running: Boolean(d.tunnel.running), url: d.tunnel.url || '' } : undefined,
+    pending: d.approvals.filter((a) => a.status === 'pending').map((a) => ({ id: a.id, connectionName: a.connectionName, connectionKind: a.connectionKind, account: a.account, accountName: d.accounts.find((x) => x.id === a.account)?.name ?? a.account, kind: a.kind, tool: a.tool, summary: a.summary, created: a.created, expires: a.expires })),
+    accounts: d.accounts.map((a) => ({ id: a.id, name: a.name, phone: a.phone, ready: Boolean(a.ready), phase: a.phase })),
+    connections: d.connections.map((c) => ({ id: c.id, name: c.name, kind: c.kind, paused: Boolean(c.paused), lastUsed: c.lastUsed })),
+  });
+}
+if (desktop?.onCommand) {
+  desktop.onCommand(async (command) => {
+    if (command.type === 'decide') {
+      try {
+        await api('decide', { id: command.id, approve: command.approve, minutes: command.minutes });
+        toast(command.approve ? 'Approved' : 'Rejected');
+        await refresh();
+        return { ok: true };
+      } catch (error) { await refresh().catch(() => {}); return { error: error.message }; }
+    }
+    if (command.type === 'go') { location.hash = command.hash; return { ok: true }; }
+    if (command.type === 'refresh') { await refresh().catch(() => {}); return { ok: true }; }
+    return { error: 'Unknown command' };
+  });
 }
 function refreshSoon() { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => refresh().catch(() => {}), 250); }
 
@@ -169,11 +199,11 @@ function notifyApproval(request) {
   const title = `${request.connectionName} needs your approval`;
   const body = [request.summary?.title, request.summary?.targetName ?? request.summary?.target].filter(Boolean).join(': ');
   toast(`${title}. ${body}`);
-  if ('Notification' in window && Notification.permission === 'granted') {
+  if (desktop?.notify) desktop.notify({ id: request.id, connectionName: request.connectionName, kind: request.kind, tool: request.tool, summary: request.summary, accountName: state.data?.accounts.find((a) => a.id === request.account)?.name ?? request.account });
+  else if ('Notification' in window && Notification.permission === 'granted') {
     const note = new Notification(title, { body, icon: '/icon-512.png', tag: request.id, requireInteraction: true });
-    note.onclick = () => { window.whatsgateDesktop?.focus(); window.focus(); location.hash = '#/approvals'; note.close(); };
+    note.onclick = () => { window.focus(); location.hash = '#/approvals'; note.close(); };
   }
-  window.whatsgateDesktop?.badge?.(state.data?.pending ?? 1);
 }
 
 async function stream() {
@@ -762,7 +792,8 @@ function settingsView() {
       profile,
       h('div', { class: 'card stack' }, h('h2', {}, 'Notifications'),
         h('p', { class: 'muted small' }, 'Get notified when an AI asks for approval.'),
-        notificationsOn ? callout('ok', 'Notifications are on for this device.') : h('div', {}, h('button', { onclick: enableNotifications }, icon('bell'), 'Turn on notifications'))),
+        notificationsOn ? callout('ok', desktop ? 'Whatsgate Desktop shows approvals as notifications with Approve and Reject buttons.' : 'Notifications are on for this device.') : h('div', {}, h('button', { onclick: enableNotifications }, icon('bell'), 'Turn on notifications')),
+        desktop?.openSettings ? h('div', {}, h('button', { onclick: () => desktop.openSettings() }, icon('settings'), 'Desktop app settings')) : null),
       passwordCard(d.hasPassword ? 'Change password' : 'Set an owner password', d.mode === 'desktop' ? 'Needed for remote access and to open Whatsgate from other devices.' : 'Used to sign in to this Whatsgate.'),
       h('div', { class: 'card stack' }, h('h2', {}, 'Backup and move'),
         h('p', { class: 'muted small' }, 'Export accounts, permissions, notes, blocklist and rules. WhatsApp sessions and AI keys are not included.'),
@@ -940,6 +971,7 @@ async function boot() {
   state.info = await (await fetch('/api/info', { credentials: 'same-origin' })).json();
   if (!state.info.authenticated) {
     state.data = undefined;
+    desktop?.signedOut?.();
     root().replaceChildren(state.info.needsSetup ? setupView() : state.info.hasPassword ? loginView() : lockedView());
     root().querySelector('[autofocus]')?.focus();
     return;
@@ -947,6 +979,7 @@ async function boot() {
   state.data = await api('dashboard');
   if (!isConsent && !state.data.settings.onboarded && !state.data.accounts.length && !state.data.connections.length) state.onboarding = { step: 0 };
   render(true);
+  tellDesktop();
   stream();
   setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 60_000);
 }

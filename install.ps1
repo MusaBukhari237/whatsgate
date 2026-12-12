@@ -1,5 +1,7 @@
-# Installs or updates Whatsgate for the current Windows user. No administrator rights needed.
-param([string]$InstallDir = "$env:LOCALAPPDATA\Whatsgate", [switch]$NoLaunch)
+# Installs or updates the Whatsgate service for the current Windows user. No administrator rights needed.
+# Whatsgate Lite: run this alone; it adds an app window (Edge or Chrome) to the Start menu.
+# Whatsgate Desktop runs it with -NoShortcuts and is the app window itself.
+param([string]$InstallDir = "$env:LOCALAPPDATA\Whatsgate", [switch]$NoLaunch, [switch]$NoShortcuts)
 $ErrorActionPreference = 'Stop'
 $taskName = 'Whatsgate'
 $source = $PSScriptRoot
@@ -36,11 +38,17 @@ if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
     Start-Sleep -Seconds 3
 }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-$files = 'accounts.mjs', 'bridge.mjs', 'common.mjs', 'config.mjs', 'connect.mjs', 'mcp.mjs', 'notify.mjs', 'operations.mjs',
-    'timing.mjs', 'verify.mjs', 'owner.html', 'owner.js', 'owner.css', 'icon.png', 'icon.ico', 'skill-template.md',
-    'package.json', 'package-lock.json', 'uninstall.ps1', 'LICENSE', 'README.md'
+$files = 'package.json', 'package-lock.json', 'install.ps1', 'uninstall.ps1', 'LICENSE', 'README.md'
 if ((Resolve-Path $source).Path -ne (Resolve-Path $InstallDir).Path) {
     foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination $InstallDir -Force }
+    foreach ($folder in 'src', 'web') {
+        Remove-Item -Recurse -Force -LiteralPath (Join-Path $InstallDir $folder) -ErrorAction SilentlyContinue
+        Copy-Item -Recurse -LiteralPath (Join-Path $source $folder) -Destination $InstallDir -Force
+    }
+    # Files of version 1 lived in the top folder.
+    foreach ($old in 'accounts.mjs', 'bridge.mjs', 'common.mjs', 'config.mjs', 'connect.mjs', 'mcp.mjs', 'notify.mjs', 'operations.mjs', 'timing.mjs', 'verify.mjs', 'owner.html', 'owner.js', 'owner.css', 'skill-template.md') {
+        Remove-Item -LiteralPath (Join-Path $InstallDir $old) -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host 'Installing dependencies (uses your installed Edge or Chrome, no browser download)...'
@@ -53,7 +61,7 @@ try {
 
 # A hidden console host runs the service at sign-in; the repeating trigger restarts it if it stops.
 $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" `
-    -Argument "--headless `"$node`" `"$InstallDir\bridge.mjs`" --exit-with-parent" -WorkingDirectory $InstallDir
+    -Argument "--headless `"$node`" --no-warnings `"$InstallDir\src\server.mjs`" --exit-with-parent" -WorkingDirectory $InstallDir
 $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
@@ -69,7 +77,11 @@ for ($i = 0; -not (Test-Path -LiteralPath $keyFile) -and $i -lt 40; $i++) { Star
 if (-not (Test-Path -LiteralPath $keyFile)) { throw "Whatsgate did not start. See $InstallDir\state\service.log" }
 $key = (Get-Content -LiteralPath $keyFile -Raw).Trim()
 
-# The app is an Edge or Chrome app window with its own profile and icon, signed in with this PC's key.
+if ($NoShortcuts) {
+    Write-Host "The Whatsgate service is installed in $InstallDir and starts when you sign in."
+    return
+}
+# Lite: the app is an Edge or Chrome app window with its own profile and icon, signed in with this PC's key.
 $port = if ($env:WHATSGATE_PORT) { $env:WHATSGATE_PORT } else { '48731' }
 $windowData = Join-Path $InstallDir 'state\app-window'
 $shell = New-Object -ComObject WScript.Shell
@@ -81,7 +93,7 @@ foreach ($place in $places) {
     $link = $shell.CreateShortcut($place)
     $link.TargetPath = $browser
     $link.Arguments = "--app=http://127.0.0.1:$port/#key=$key --user-data-dir=`"$windowData`" --no-first-run --window-size=1180,860"
-    $link.IconLocation = "$InstallDir\icon.ico,0"
+    $link.IconLocation = "$InstallDir\web\icon.ico,0"
     $link.Description = 'WhatsApp accounts, AI permissions and blocklist'
     $link.WorkingDirectory = $InstallDir
     $link.Save()
