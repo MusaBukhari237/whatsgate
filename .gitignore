@@ -3,3 +3,4 @@ state/
 verify-*/
 *.log
 desktop/dist/
+design/raw/

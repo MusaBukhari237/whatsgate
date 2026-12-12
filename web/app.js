@@ -52,6 +52,10 @@ const ICONS = {
   pause: '<path d="M9 5v14M15 5v14"/>',
   play: '<path d="m7 4 13 8-13 8z"/>',
   lock: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
 };
 function icon(name) {
@@ -65,6 +69,30 @@ function icon(name) {
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = ICONS[name] ?? '';
   return svg;
+}
+
+// ---------- Theme ----------
+// Light or dark, remembered per device; follows the system until the owner picks one.
+const themeQuery = matchMedia('(prefers-color-scheme: dark)');
+const theme = () => localStorage.getItem('wg-theme') || (themeQuery.matches ? 'dark' : 'light');
+function applyTheme() {
+  document.documentElement.dataset.theme = theme();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme() === 'dark' ? '#030807' : '#e9f1ee');
+}
+function toggleTheme() { localStorage.setItem('wg-theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme(); render(true); }
+themeQuery.addEventListener('change', applyTheme);
+applyTheme();
+
+// Pictures (glossy 3D renders in /art) and their backdrop colours, for picture cards.
+const ART = {
+  phone: '#13a36e', ai: '#4d5ff0', approve: '#38a12b', remote: '#12a9c4', block: '#6f9a0e', server: '#1a6f9a',
+  pc: '#8c74e8', bell: '#ec3f74', activity: '#3e55e0', key: '#e8963a', chat: '#08967b', link: '#8a2ad0',
+};
+function pic(art, { tag = 'div', cls = '', href, onclick, kicker, title, text, actions, heading = 'h2', style = '' } = {}) {
+  return h(tag, { class: `pic ${cls}`, href, onclick, style: `--a:${ART[art]};${style}` },
+    h('img', { class: 'art', src: `/art/${art}.webp`, alt: '', loading: 'lazy' }),
+    h('div', { class: 'body' }, kicker ? h('span', { class: 'kicker' }, kicker) : null, h(heading, {}, title), text ? h('p', {}, text) : null,
+      actions ? h('div', { class: 'row', style: 'margin-top:0.6rem' }, actions) : null));
 }
 
 // ---------- State and server calls ----------
@@ -126,20 +154,21 @@ const ago = (time) => {
   return new Date(time).toLocaleDateString();
 };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const colors = ['#0b6b4f', '#2457a6', '#9a4fd1', '#c2410c', '#0e7490', '#b4237a', '#4d7c0f'];
+const colors = ['#0d8a62', '#3a5bd9', '#8c4fe0', '#e0712c', '#0f8fb0', '#d0347f', '#5f9410'];
 const colorFor = (value) => colors[[...String(value)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % colors.length];
 const initials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const KIND = {
-  'claude-code': { short: 'CC', color: '#c96442', blurb: 'Coding agent in your terminal or IDE' },
-  codex: { short: 'Cx', color: '#202123', blurb: 'OpenAI\'s coding agent' },
-  'claude-ai': { short: 'C', color: '#d97757', blurb: 'claude.ai and Claude Desktop' },
-  chatgpt: { short: 'G', color: '#10a37f', blurb: 'ChatGPT connectors' },
+  'claude-code': { short: 'CC', color: '#c96442', logo: 'claude', blurb: 'Coding agent in your terminal or IDE' },
+  codex: { short: 'Cx', color: '#202123', logo: 'openai', blurb: 'OpenAI\'s coding agent' },
+  'claude-ai': { short: 'C', color: '#d97757', logo: 'claude', blurb: 'claude.ai and Claude Desktop' },
+  chatgpt: { short: 'G', color: '#10a37f', logo: 'openai', blurb: 'ChatGPT connectors' },
   hermes: { short: 'H', color: '#5b4bd5', blurb: 'Nous Research agent' },
   openclaw: { short: 'OC', color: '#d94a3a', blurb: 'Personal agent' },
-  grok: { short: 'X', color: '#111111', blurb: 'xAI API with remote MCP' },
+  grok: { short: 'X', color: '#111111', logo: 'x', blurb: 'xAI API with remote MCP' },
   other: { short: '•••', color: '#5d6b63', blurb: 'Any MCP app, script or API' },
 };
-const kindLogo = (kind, size = 34) => h('span', { class: 'logo', style: `background:${KIND[kind]?.color ?? '#555'};width:${size}px;height:${size}px;border-radius:${Math.round(size / 3.6)}px;display:grid;place-items:center;color:#fff;font-weight:750;font-size:${Math.round(size / 2.6)}px;flex:none` }, KIND[kind]?.short ?? '?');
+const kindLogo = (kind, size = 38) => h('span', { class: 'logo', style: `background:${KIND[kind]?.color ?? '#555'};width:${size}px;height:${size}px;border-radius:${Math.round(size / 3.2)}px;font-size:${Math.round(size / 2.6)}px` },
+  KIND[kind]?.logo ? h('img', { src: `/logos/${KIND[kind].logo}.svg`, alt: '' }) : KIND[kind]?.short ?? '?');
 const oauthKinds = ['chatgpt', 'claude-ai'];
 
 function accountStatus(account) {
@@ -248,11 +277,11 @@ window.addEventListener('hashchange', () => { render(true); window.scrollTo(0, 0
 const routes = {
   home: { label: 'Home', icon: 'home', view: homeView },
   approvals: { label: 'Approvals', icon: 'inbox', view: approvalsView },
-  accounts: { label: 'WhatsApp accounts', short: 'Accounts', icon: 'phone', view: accountsView },
+  accounts: { label: 'WhatsApp accounts', short: 'WhatsApp', icon: 'phone', view: accountsView },
   ai: { label: 'AI connections', short: 'AI', icon: 'bot', view: aiView },
   activity: { label: 'Activity', icon: 'activity', view: activityView },
   remote: { label: 'Remote access', short: 'Remote', icon: 'globe', view: remoteView },
-  privacy: { label: 'Blocklist', icon: 'shield', view: privacyView },
+  privacy: { label: 'Blocklist', short: 'Blocklist', icon: 'shield', view: privacyView },
   settings: { label: 'Settings', icon: 'settings', view: settingsView },
 };
 const route = () => { const name = location.hash.replace(/^#\/?/, '').split('?')[0]; return routes[name] ? name : 'home'; };
@@ -271,19 +300,21 @@ function render(force = false) {
   }
   const current = route();
   const pending = state.data.pending;
-  const navLink = (name, mobile) => h('a', { class: mobile ? '' : 'nav', href: `#/${name}`, 'aria-current': current === name ? 'page' : undefined },
-    icon(routes[name].icon), mobile ? (routes[name].short ?? routes[name].label) : routes[name].label,
-    name === 'approvals' && pending ? h('span', { class: 'count' }, pending) : null);
+  const tab = (name) => h('a', { class: 'nav-tab', href: `#/${name}`, 'aria-current': current === name ? 'page' : undefined },
+    icon(routes[name].icon), h('span', {}, routes[name].short ?? routes[name].label),
+    name === 'approvals' && pending ? h('span', { class: 'badge' }, pending) : null);
   const where = state.data.mode === 'server' ? 'Server' : 'This PC';
-  const online = state.data.publicUrl ? h('span', { class: 'pill ok' }, 'Online') : h('span', { class: 'pill plain' }, 'Local only');
-  const shell = h('div', { class: 'shell' },
-    h('aside', { class: 'side' },
-      h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, 'Whatsgate', h('small', {}, `v${state.data.version}`))),
-      Object.keys(routes).map((name) => navLink(name)),
-      h('div', { class: 'side-foot' },
-        h('div', { class: 'where' }, icon(state.data.mode === 'server' ? 'globe' : 'phone'), h('span', {}, where), online))),
-    h('main', { class: 'main' }, routes[current].view()),
-    h('nav', { class: 'tabs-mobile' }, ['home', 'approvals', 'accounts', 'ai', 'settings'].map((name) => navLink(name, true))));
+  const shell = h('div', {},
+    h('header', { class: 'topbar' },
+      h('a', { class: 'brandpill float', href: '#/home' }, h('img', { src: '/icon-192.png', alt: '' }),
+        h('span', {}, h('b', {}, 'Whatsgate'), h('small', {}, `${where} · ${state.data.publicUrl ? 'online' : 'local only'}`))),
+      h('nav', { class: 'navpill float', 'aria-label': 'Main' }, ['home', 'approvals', 'accounts', 'ai', 'activity', 'remote', 'privacy'].map(tab)),
+      h('div', { class: 'corner float' },
+        h('a', { class: 'button ghost icon-btn', href: '#/approvals', title: 'Approvals', 'aria-label': `Approvals${pending ? `, ${pending} waiting` : ''}` }, icon('bell'), pending ? h('span', { class: 'badge' }, pending) : null),
+        h('button', { class: 'ghost icon-btn', title: theme() === 'dark' ? 'Light mode' : 'Dark mode', onclick: toggleTheme }, icon(theme() === 'dark' ? 'sun' : 'moon')),
+        h('a', { class: 'button ghost icon-btn', href: '#/settings', title: 'Settings', 'aria-current': current === 'settings' ? 'page' : undefined }, icon('settings')))),
+    h('main', { class: 'page' }, routes[current].view()),
+    h('nav', { class: 'tabbar float', 'aria-label': 'Main' }, ['home', 'approvals', 'accounts', 'ai', 'settings'].map(tab)));
   root().replaceChildren(shell);
   document.title = pending ? `(${pending}) Whatsgate` : 'Whatsgate';
   renderModal();
@@ -292,8 +323,10 @@ function render(force = false) {
 function head(title, subtitle, ...actions) {
   return h('div', { class: 'head' }, h('div', {}, h('h1', {}, title), subtitle ? h('p', {}, subtitle) : null), actions.length ? h('div', { class: 'row' }, actions) : null);
 }
+const EMPTY_ART = { phone: 'phone', bot: 'ai', inbox: 'approve', activity: 'activity', shield: 'block' };
 function empty(iconName, title, textValue, action) {
-  return h('div', { class: 'empty' }, icon(iconName), h('h3', {}, title), h('p', { class: 'small' }, textValue), action ? h('div', { style: 'margin-top:14px' }, action) : null);
+  const art = EMPTY_ART[iconName];
+  return h('div', { class: 'empty' }, art ? h('img', { src: `/art/${art}.webp`, alt: '' }) : icon(iconName), h('h3', {}, title), h('p', { class: 'small' }, textValue), action ? h('div', { style: 'margin-top:14px' }, action) : null);
 }
 function callout(kind, ...children) {
   return h('div', { class: `callout ${kind}` }, icon(kind === 'warn' ? 'warn' : kind === 'ok' ? 'check' : kind === 'bad' ? 'warn' : 'info'), h('div', {}, children));
@@ -310,44 +343,73 @@ function homeView() {
   const pending = d.approvals.filter((a) => a.status === 'pending');
   const name = d.settings.ownerName ? `, ${d.settings.ownerName.split(' ')[0]}` : '';
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const notifying = ('Notification' in window && Notification.permission === 'granted') || Boolean(window.whatsgateDesktop);
   const steps = [
-    { done: d.accounts.length > 0, label: 'Add a WhatsApp account', href: '#/accounts' },
+    { done: d.accounts.length > 0, label: 'Add a WhatsApp number', href: '#/accounts' },
     { done: d.accounts.some((a) => a.ready), label: 'Scan its QR code on your phone', href: '#/accounts' },
     { done: d.connections.length > 0, label: 'Connect an AI app', href: '#/ai' },
     { done: Boolean(d.publicUrl) || d.mode === 'server', label: 'Optional: reach it from the internet', href: '#/remote' },
-    { done: ('Notification' in window && Notification.permission === 'granted') || Boolean(window.whatsgateDesktop), label: 'Turn on approval notifications', href: '#/settings' },
+    { done: notifying, label: 'Turn on approval notifications', href: '#/settings' },
   ];
   const todo = steps.filter((s) => !s.done);
+  const needsScan = d.accounts.find((a) => !a.ready && a.phase === 'qr');
+
+  // The big picture card says the one thing to do next.
+  let hero;
+  if (pending.length) {
+    hero = pic('approve', { tag: 'a', href: '#/approvals', cls: 'hero', kicker: 'Waiting for you', title: `${plural(pending.length, 'request')} to approve`,
+      text: `${pending[0].connectionName}: ${pending[0].summary?.title ?? pending[0].tool}. Nothing happens until you decide.`,
+      actions: h('span', { class: 'button pic-btn solid' }, 'Review now', icon('arrow')) });
+  } else if (!d.accounts.length) {
+    hero = pic('phone', { cls: 'hero', kicker: 'Step 1', title: 'Link your first WhatsApp number', text: 'Personal, business or an agent number. It links by QR code, just like WhatsApp Web.',
+      actions: h('button', { class: 'pic-btn solid', onclick: () => openModal(addAccountModal) }, icon('plus'), 'Add a number') });
+  } else if (needsScan) {
+    hero = pic('phone', { tag: 'a', href: '#/accounts', cls: 'hero', kicker: 'Almost there', title: `Scan the QR code for ${needsScan.label}`,
+      text: 'On that phone: WhatsApp → Settings → Linked devices → Link a device.', actions: h('span', { class: 'button pic-btn solid' }, 'Show QR code', icon('arrow')) });
+  } else if (!d.connections.length) {
+    hero = pic('ai', { cls: 'hero', kicker: 'Next', title: 'Connect your first AI', text: 'Claude, ChatGPT, Codex, Hermes, OpenClaw, Grok or any MCP app. You choose what each may do.',
+      actions: h('button', { class: 'pic-btn solid', onclick: () => openModal(connectWizard) }, icon('plus'), 'Connect an AI') });
+  } else {
+    hero = pic('chat', { cls: 'hero', kicker: 'All set', title: 'Your AI is on WhatsApp, on your terms',
+      text: `${plural(d.connections.length, 'AI connection')} across ${plural(d.accounts.length, 'number')}. Requests that need you arrive here and as notifications.`,
+      actions: [h('a', { class: 'button pic-btn solid', href: '#/ai' }, 'AI connections'), h('a', { class: 'button pic-btn', href: '#/activity' }, 'Activity')] });
+  }
+
+  const statusCard = h('div', { class: 'card' },
+    h('div', { class: 'card-head' }, h('span', { class: 'muted small' }, 'WhatsApp numbers connected'), h('a', { href: '#/accounts' }, 'Manage')),
+    h('div', { class: 'row', style: 'align-items:baseline;gap:0.4rem' }, h('span', { class: 'bignum' }, ready), h('span', { class: 'muted' }, `of ${d.accounts.length}`)),
+    h('div', { class: 'bars' }, d.accounts.length ? d.accounts.map((a) => h('span', { class: a.ready ? 'on' : 'warn', title: a.label })) : h('span', {})),
+    h('div', { class: 'stats' },
+      h('a', { class: 'stat', href: '#/ai' }, h('b', {}, d.connections.length), h('span', {}, 'AI connections')),
+      h('a', { class: 'stat c2', href: '#/approvals' }, h('b', {}, pending.length), h('span', {}, 'waiting')),
+      h('a', { class: 'stat c3', href: '#/remote' }, h('b', {}, d.mode === 'server' || d.publicUrl ? 'Online' : 'Local'), h('span', {}, d.mode === 'server' ? 'server' : d.publicUrl ? 'from anywhere' : 'this PC only'))));
+  const setupCard = todo.length ? h('div', { class: 'card' },
+    h('div', { class: 'card-head' }, h('h3', {}, 'Finish setting up'), h('span', { class: 'muted small' }, `${steps.length - todo.length} of ${steps.length}`)),
+    h('div', { class: 'setup-list' }, steps.map((s) => h('a', { href: s.href },
+      h('span', { class: `tick${s.done ? ' on' : ''}` }, s.done ? icon('check') : ''),
+      h('span', { class: 'grow', style: s.done ? 'color:var(--muted);text-decoration:line-through' : '' }, s.label))))) : null;
+
   return h('div', {},
     head(`${greeting}${name}`, 'Your WhatsApp, safely connected to your AI apps.'),
-    pending.length ? h('div', { class: 'card highlight stack', style: 'margin-bottom:18px' },
-      h('div', { class: 'spread' }, h('h2', {}, `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for you`), h('a', { href: '#/approvals', class: 'button' }, 'Open approvals')),
-      pending.slice(0, 2).map(approvalCard)) : null,
-    h('div', { class: 'stats' },
-      stat(`${ready}/${d.accounts.length}`, 'accounts connected', '#/accounts'),
-      stat(d.connections.length, 'AI connections', '#/ai'),
-      stat(pending.length, 'waiting for approval', '#/approvals'),
-      stat(d.publicUrl ? 'Online' : 'Local', d.publicUrl ? 'reachable from anywhere' : 'only on this PC', '#/remote')),
-    todo.length ? h('div', { class: 'card', style: 'margin-bottom:18px' },
-      h('h2', {}, 'Finish setting up'),
-      h('div', { class: 'list', style: 'margin-top:8px' }, steps.map((s) => h('a', { href: s.href, class: 'item', style: 'text-decoration:none;color:inherit' },
-        h('span', { class: `tick${s.done ? ' on' : ''}` }, s.done ? icon('check') : ''),
-        h('span', { class: 'grow', style: s.done ? 'color:var(--muted);text-decoration:line-through' : '' }, s.label))))) : null,
-    h('div', { class: 'grid' },
-      h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h2', {}, 'WhatsApp accounts'), h('a', { href: '#/accounts', class: 'small' }, 'Manage')),
-        d.accounts.length ? h('div', { class: 'list', style: 'margin-top:6px' }, d.accounts.map((a) => h('div', { class: 'item' },
-          h('span', { class: 'avatar', style: `background:${colorFor(a.id)};width:34px;height:34px;font-size:13px` }, initials(a.label)),
-          h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, a.label), h('div', { class: 'small muted' }, `+${a.number}`)), accountStatus(a))))
-          : empty('phone', 'No accounts yet', 'Add the WhatsApp numbers you want AI to help with.')),
-      h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h2', {}, 'AI connections'), h('a', { href: '#/ai', class: 'small' }, 'Manage')),
-        d.connections.length ? h('div', { class: 'list', style: 'margin-top:6px' }, d.connections.map((c) => h('div', { class: 'item' },
-          kindLogo(c.kind, 30), h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, c.name), h('div', { class: 'small muted' }, `Last used ${ago(c.lastUsed)}`)),
-          c.paused ? h('span', { class: 'pill warn' }, 'Paused') : h('span', { class: 'pill plain' }, plural(Object.values(c.grants).filter((g) => g !== 'off').length, 'account')))))
-          : empty('bot', 'No AI connected', 'Connect Claude, ChatGPT, Codex, Hermes or any MCP app.'))));
-}
-function stat(value, label, href) {
-  return h('a', { class: 'card stat', href, style: 'text-decoration:none;color:inherit' }, h('b', {}, value), h('span', {}, label));
+    h('div', { class: 'home-top' }, h('div', { class: 'rise' }, hero), h('div', { class: 'side-col rise', style: '--i:1' }, statusCard, setupCard)),
+    pending.length ? h('div', { class: 'stack rise', style: '--i:2;margin-bottom:1.1rem' }, pending.slice(0, 2).map(approvalCard)) : null,
+    h('div', { class: 'grid two rise', style: '--i:2' },
+      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'WhatsApp numbers'), h('a', { href: '#/accounts' }, 'Manage')),
+        d.accounts.length ? h('div', { class: 'list' }, d.accounts.map((a) => h('div', { class: 'item' },
+          h('span', { class: 'avatar', style: `background:${colorFor(a.id)}` }, initials(a.label)),
+          h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, a.label), h('div', { class: 'small muted' }, `+${a.number} · ${d.options.access[a.access]}`)), accountStatus(a))))
+          : empty('phone', 'No numbers yet', 'Add the WhatsApp numbers you want AI to help with.')),
+      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'AI connections'), h('a', { href: '#/ai' }, 'Manage')),
+        d.connections.length ? h('div', { class: 'list' }, d.connections.map((c) => h('div', { class: 'item' },
+          kindLogo(c.kind, 44), h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, c.name), h('div', { class: 'small muted' }, `Last used ${ago(c.lastUsed)}`)),
+          c.paused ? h('span', { class: 'pill warn' }, 'Paused') : h('span', { class: 'pill plain' }, plural(Object.values(c.grants).filter((g) => g !== 'off').length, 'number')))))
+          : empty('bot', 'No AI connected', 'Connect Claude, ChatGPT, Codex, Hermes or any MCP app.'))),
+    h('h2', { class: 'rise', style: '--i:3;margin:2rem 0.25rem 1rem' }, 'More'),
+    h('div', { class: 'grid rise', style: '--i:3' },
+      pic('remote', { tag: 'a', href: '#/remote', cls: 'small', heading: 'h3', title: 'Remote access', text: d.mode === 'server' ? 'This server is reachable over HTTPS.' : d.publicUrl ? 'Online. AI apps anywhere can reach this PC.' : 'Give AI apps on other networks a secure link.' }),
+      pic('block', { tag: 'a', href: '#/privacy', cls: 'small', heading: 'h3', title: 'Blocklist', text: d.blocklist.length ? `${d.blocklist.length} ${d.blocklist.length === 1 ? 'entry' : 'entries'} hidden from every AI.` : 'Hide family, clients or groups from every AI.' }),
+      pic('activity', { tag: 'a', href: '#/activity', cls: 'small', heading: 'h3', title: 'Activity', text: d.actions.length ? `${plural(d.actions.length, 'action')} by AI so far. See what was sent.` : 'Everything AI sends or changes shows up here.' })));
 }
 
 // ---------- Approvals ----------
@@ -421,8 +483,9 @@ function accountCard(account) {
       accountStatus(account)),
     account.qr ? h('div', { class: 'qr' },
       h('img', { src: account.qr, alt: `QR code for ${account.label}` }),
-      h('div', { class: 'small' }, h('b', {}, `On the phone with +${account.number}: `), 'WhatsApp → Settings → Linked devices → Link a device, then scan this code.'),
-      h('div', { class: 'small muted' }, 'The code refreshes by itself.')) : null,
+      h('div', { class: 'stack', style: 'gap:0.5rem' }, h('b', {}, `Scan with the phone that has +${account.number}`),
+        h('ol', { class: 'steps small' }, h('li', {}, 'Open WhatsApp → Settings → Linked devices.'), h('li', {}, 'Tap Link a device.'), h('li', {}, 'Point the camera at this code.')),
+        h('span', { class: 'small muted' }, 'The code refreshes by itself.'))) : null,
     account.phase === 'wrong_number' ? callout('bad', `This QR was scanned by +${account.linked}, not +${account.number}. Remove that linked device on the phone to get a new code, or use the linked number.`,
       h('div', { style: 'margin-top:8px' }, h('button', { onclick: (e) => act(e.currentTarget, () => api('use_linked_number', { id: account.id }), 'Number updated') }, `Use +${account.linked}`))) : null,
     !account.ready && !account.qr && account.phase !== 'wrong_number' ? h('p', { class: 'small muted' }, account.status, account.nextSteps ? ` ${account.nextSteps}` : '') : null,
@@ -836,7 +899,7 @@ function confirmThen(title, textValue, label, work) {
 
 // ---------- Sign-in screens ----------
 function authScreen(...children) {
-  return h('div', { class: 'center' }, h('div', { class: 'panel' }, h('img', { src: '/icon.svg', alt: '', class: 'logo-big' }), children));
+  return h('div', { class: 'center' }, h('div', { class: 'panel' }, h('img', { src: '/icon-192.png', alt: '', class: 'logo-big' }), children));
 }
 function loginView() {
   return authScreen(
@@ -880,7 +943,7 @@ function lockedView() {
 function consentView() {
   const d = state.data;
   const query = Object.fromEntries(params);
-  const box = h('div', { class: 'panel wide' }, h('img', { src: '/icon.svg', alt: '', class: 'logo-big' }), h('p', { class: 'muted' }, 'Checking the request…'));
+  const box = h('div', { class: 'panel wide' }, h('img', { src: '/icon-192.png', alt: '', class: 'logo-big' }), h('p', { class: 'muted' }, 'Checking the request…'));
   api('oauth_request', { query }).then((request) => {
     const grants = request.existing?.grants ? { ...request.existing.grants } : Object.fromEntries(d.accounts.map((a) => [a.id, defaultGrant(a)]));
     let name = request.existing?.name ?? request.clientName;
@@ -888,7 +951,7 @@ function consentView() {
       button.disabled = true;
       try {
         const { redirect } = await api('oauth_consent', { query, approve, grants, name, kind: request.kind });
-        fill(box, h('img', { src: '/icon.svg', alt: '', class: 'logo-big' }), h('h1', {}, approve ? 'Connected' : 'Request declined'), h('p', { class: 'muted' }, 'Returning you to the app…'));
+        fill(box, h('img', { src: '/icon-192.png', alt: '', class: 'logo-big' }), h('h1', {}, approve ? 'Connected' : 'Request declined'), h('p', { class: 'muted' }, 'Returning you to the app…'));
         location.href = redirect;
       } catch (error) { toast(error.message, true); button.disabled = false; }
     };
@@ -896,7 +959,7 @@ function consentView() {
     const draw = () => fill(table, permissionTable(grants, (accountId, value) => { grants[accountId] = value; draw(); }));
     draw();
     fill(box, 
-      h('div', { class: 'row' }, kindLogo(request.kind, 52), h('span', { class: 'muted', style: 'font-size:22px' }, '→'), h('img', { src: '/icon.svg', alt: '', width: 52, height: 52 })),
+      h('div', { class: 'row' }, kindLogo(request.kind, 52), h('span', { class: 'muted', style: 'font-size:22px' }, '→'), h('img', { src: '/icon-192.png', alt: '', width: 52, height: 52, style: 'border-radius:16px' })),
       h('div', {}, h('h1', {}, `${request.clientName} wants to use your WhatsApp`), h('p', { class: 'muted', style: 'margin-top:6px' }, `Through Whatsgate. It will return to ${request.redirectHost}. Choose exactly what it may do. You can change or revoke this any time in AI connections.`)),
       request.existing ? callout('info', `This app is already connected as "${request.existing.name}". Allowing again keeps it and updates its access.`) : null,
       h('div', { class: 'card stack' },
@@ -908,7 +971,7 @@ function consentView() {
         h('button', { class: 'primary big', onclick: (e) => decideConsent(e.currentTarget, true) }, icon('check'), 'Allow')));
   }).catch((error) => {
     if (error instanceof AuthError) return;
-    fill(box, h('img', { src: '/icon.svg', alt: '', class: 'logo-big' }), h('h1', {}, 'This request cannot be completed'), callout('bad', error.message));
+    fill(box, h('img', { src: '/icon-192.png', alt: '', class: 'logo-big' }), h('h1', {}, 'This request cannot be completed'), callout('bad', error.message));
   });
   return h('div', { class: 'center' }, box);
 }
@@ -918,46 +981,67 @@ function onboardingView() {
   const d = state.data;
   const step = state.onboarding.step;
   const total = 4;
-  const next = () => { state.onboarding.step++; render(true); };
+  const go = (to) => { state.onboarding.step = Math.max(0, Math.min(total - 1, to)); render(true); window.scrollTo(0, 0); };
   const finish = async () => { await api('update_settings', { onboarded: true }).catch(() => {}); state.onboarding = undefined; await refresh(); location.hash = '#/home'; };
-  const progress = h('div', { class: 'progress' }, Array.from({ length: total }, (_, i) => h('span', { class: i <= step ? 'on' : '' })));
-  const skip = h('button', { class: 'ghost', onclick: finish }, 'Skip setup');
-  let body;
+  const dots = h('ol', { class: 'dots float', 'aria-label': 'Setup steps' }, Array.from({ length: total }, (_, i) => h('li', {},
+    h('button', { class: `dot${i === step ? ' now' : i < step ? ' done' : ''}`, 'aria-label': `Step ${i + 1} of ${total}`, 'aria-current': i === step ? 'step' : undefined, disabled: i > step, onclick: () => go(i) }))));
+  const stageHead = (title, textValue) => h('div', { class: 'ob-head' }, h('h1', {}, title), h('p', {}, textValue));
+  let stage;
+  let next = h('button', { class: 'primary big', onclick: () => go(step + 1) }, 'Next', icon('arrow'));
   if (step === 0) {
-    const feature = (ic, title, textValue) => h('div', { class: 'feature' }, h('span', { class: 'ic' }, icon(ic)), h('div', {}, h('b', {}, title), h('p', { class: 'muted small' }, textValue)));
-    body = h('div', { class: 'stack' },
-      h('div', { class: 'hero' }, h('h1', {}, 'Your WhatsApp, safely connected to your AI'), h('p', { class: 'muted' }, 'Whatsgate lets Claude, ChatGPT, Codex, Hermes and other AI apps read and send WhatsApp messages, only as far as you allow.')),
-      h('div', { class: 'card stack' },
-        feature('phone', 'Link your numbers', 'Personal, business, an agent number. Each links by QR code like WhatsApp Web.'),
-        feature('lock', 'Decide what each AI may do', 'No access, read only, or read and send, per AI and per account.'),
-        feature('bell', 'Approve sensitive actions', 'Set an AI to ask you first. Requests pop up here, and nothing happens until you approve.'),
-        feature('globe', d.mode === 'server' ? 'Reachable from anywhere' : 'Online when you want', d.mode === 'server' ? 'This server is on the internet, so AI apps anywhere can connect.' : 'Optionally give AI apps on other networks a secure link to this PC.')),
-      h('div', { class: 'actions' }, h('button', { class: 'primary big', onclick: next }, 'Get started')));
-  } else if (step === 1) {
-    body = h('form', { class: 'stack', onsubmit: async (e) => {
+    const form = h('form', { class: 'name-form float', onsubmit: async (e) => {
       e.preventDefault();
-      const f = new FormData(e.currentTarget);
-      await act(e.submitter, () => api('update_settings', { ownerName: f.get('ownerName') }));
-      next();
+      const ownerName = new FormData(e.currentTarget).get('ownerName');
+      if (ownerName) await api('update_settings', { ownerName }).catch(() => {});
+      go(1);
     } },
-    h('div', { class: 'hero' }, h('h1', {}, 'What should AI call you?'), h('p', { class: 'muted' }, 'AI apps learn your name and rules, so they act on your behalf the way you want.')),
-    h('div', { class: 'card stack' }, h('label', {}, 'Your name', h('input', { name: 'ownerName', value: d.settings.ownerName, maxlength: 80, autofocus: true, placeholder: 'Musa' }))),
-    h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'primary big' }, 'Continue')));
-  } else if (step === 2) {
+    h('input', { name: 'ownerName', value: d.settings.ownerName, maxlength: 80, autofocus: true, placeholder: 'What should AI call you?', 'aria-label': 'Your name', autocomplete: 'given-name' }),
+    h('button', { type: 'submit', class: 'primary big' }, 'Start'));
+    const sample = (art, n, title, textValue) => pic(art, { cls: 'sample', heading: 'h3', title, text: textValue, style: `--n:${n}` });
+    stage = h('div', { class: 'welcome' },
+      h('div', { class: 'samples', 'aria-hidden': 'true' },
+        sample('phone', 0, 'Your numbers', 'Personal, business, agent.'),
+        sample('approve', 1, 'You approve', 'Nothing risky without you.'),
+        sample('ai', 2, 'Any AI', 'Claude, ChatGPT, Codex, Hermes.'),
+        sample('block', 3, 'Private stays private', 'Block anyone from every AI.')),
+      h('div', { class: 'welcome-copy' },
+        h('h1', {}, 'Your WhatsApp, safely in your AI\u2019s hands'),
+        h('p', {}, 'Let Claude, ChatGPT, Codex and other AI apps read and send WhatsApp messages, only as far as you allow.'),
+        form));
+    next = null;
+  } else if (step === 1) {
     const added = d.accounts[d.accounts.length - 1];
-    body = h('div', { class: 'stack' },
-      h('div', { class: 'hero' }, h('h1', {}, 'Link a WhatsApp number'), h('p', { class: 'muted' }, 'Add one now. You can add more later.')),
-      added ? h('div', { class: 'stack' }, accountCard(added)) : h('div', { class: 'card' }, addAccountModal(() => {}, true)),
-      h('div', { class: 'actions' }, added ? h('button', { onclick: () => openModal(addAccountModal) }, icon('plus'), 'Add another') : null,
-        h('button', { class: added?.ready ? 'primary big' : 'big', onclick: next }, added ? (added.ready ? 'Continue' : 'Continue, I\'ll scan later') : 'Skip for now')));
+    stage = h('div', {},
+      stageHead('Link a WhatsApp number', 'It links like WhatsApp Web: you scan a QR code with that phone. Add more numbers later.'),
+      h('div', { class: 'ob-body stack' },
+        added ? accountCard(added) : h('div', { class: 'card' }, addAccountModal(() => {}, true)),
+        added ? h('div', { class: 'actions' }, h('button', { onclick: () => openModal(addAccountModal) }, icon('plus'), 'Add another number')) : null));
+    next = h('button', { class: added?.ready ? 'primary big' : 'big float', onclick: () => go(2) }, added ? (added.ready ? 'Next' : 'Scan later') : 'Skip for now', icon('arrow'));
+  } else if (step === 2) {
+    stage = h('div', {},
+      stageHead('Connect your first AI', 'Pick the app. Whatsgate shows exactly what to paste where, and you choose what it may do.'),
+      h('div', { class: 'ob-body stack' },
+        d.connections.length ? callout('ok', `${d.connections.map((c) => c.name).join(', ')} connected.`) : null,
+        h('div', { class: 'card' }, kindTiles((kind) => openModal((close) => connectWizard(close, kind))))));
+    if (!d.connections.length) next = h('button', { class: 'big float', onclick: () => go(3) }, 'Skip for now', icon('arrow'));
   } else {
-    body = h('div', { class: 'stack' },
-      h('div', { class: 'hero' }, h('h1', {}, 'Connect your first AI'), h('p', { class: 'muted' }, 'Pick the app. Whatsgate shows you exactly what to paste where.')),
-      d.connections.length ? callout('ok', `${d.connections.map((c) => c.name).join(', ')} connected.`) : null,
-      h('div', { class: 'card' }, kindTiles((kind) => openModal((close) => connectWizard(close, kind)))),
-      h('div', { class: 'actions' }, h('button', { class: 'primary big', onclick: finish }, 'Finish')));
+    const notifying = ('Notification' in window && Notification.permission === 'granted') || Boolean(window.whatsgateDesktop);
+    stage = h('div', {},
+      stageHead('You stay in control', 'Set an AI to "Ask me" and each request waits for you. Approve or reject it here or from a notification.'),
+      h('div', { class: 'ob-body ob-pair' },
+        pic('bell', { cls: 'tall', heading: 'h3', title: notifying ? 'Notifications are on' : 'Get notified', text: notifying ? 'Approval requests pop up with Approve and Reject buttons.' : 'So you see approval requests the moment an AI asks.',
+          actions: notifying ? null : h('button', { class: 'pic-btn solid', onclick: enableNotifications }, 'Turn on') }),
+        pic('remote', { cls: 'tall', heading: 'h3', title: d.mode === 'server' ? 'Online already' : 'Reach it from anywhere', text: d.mode === 'server' ? 'This server is on the internet, so AI apps anywhere can connect.' : 'Optional: give AI apps on other networks a secure link to this PC, in Remote access.' })));
+    next = h('button', { class: 'primary big', onclick: finish }, 'Open Whatsgate', icon('arrow'));
   }
-  return h('div', { class: 'center' }, h('div', { class: 'panel wide' }, h('div', { class: 'spread' }, h('div', { class: 'row' }, h('img', { src: '/icon.svg', alt: '', width: 34, height: 34 }), h('b', {}, 'Whatsgate')), skip), progress, body));
+  return h('div', { class: 'ob' },
+    h('div', { class: 'ob-top' }, h('div', { class: 'brandpill float' }, h('img', { src: '/icon-192.png', alt: '' }), h('b', {}, 'Whatsgate')),
+      h('button', { class: 'float', onclick: finish }, 'Skip setup')),
+    h('div', { class: 'ob-stage' }, stage),
+    h('div', { class: 'ob-foot' },
+      h('div', {}, step > 0 ? h('button', { class: 'big float', onclick: () => go(step - 1) }, icon('back'), 'Back') : null),
+      dots,
+      h('div', {}, next)));
 }
 
 // ---------- Start ----------

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
 import { accounts, monitor, recheck, reconnect, summary, syncAccounts } from './accounts.mjs';
@@ -304,9 +304,20 @@ const staticFiles = {
   '/icon.png': ['icon.png', 'image/png'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
+  '/icon-192.png': ['icon-192.png', 'image/png'],
+  '/icon-maskable.png': ['icon-maskable.png', 'image/png'],
+  '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'],
+  '/favicon.ico': ['icon.ico', 'image/x-icon'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
+  '/fonts/outfit.woff2': ['fonts/outfit.woff2', 'font/woff2'],
 };
-const csp = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+// Pictures for the app: only plain names from web/art.
+for (const [folder, ext, type] of [['art', 'webp', 'image/webp'], ['logos', 'svg', 'image/svg+xml']]) {
+  for (const file of readdirSync(join(root, 'web', folder))) {
+    if (new RegExp(`^[a-z0-9-]+\\.${ext}$`).test(file)) staticFiles[`/${folder}/${file}`] = [`${folder}/${file}`, type];
+  }
+}
+const csp = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id, x-api-key', 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS', 'Access-Control-Expose-Headers': 'mcp-session-id, www-authenticate' };
 const corsPaths = (path) => path === '/mcp' || path.startsWith('/.well-known/') || path.startsWith('/api/v1/') || path === '/oauth/token' || path === '/oauth/register';
 
@@ -331,7 +342,7 @@ const server = http.createServer(async (req, res) => {
         res.setHeader('Content-Security-Policy', csp);
         res.setHeader('X-Frame-Options', 'DENY');
       }
-      if (type.startsWith('image/')) res.setHeader('Cache-Control', 'public, max-age=86400');
+      if (type.startsWith('image/') || type.startsWith('font/')) res.setHeader('Cache-Control', 'public, max-age=604800');
       res.end(readFileSync(join(root, 'web', file)));
       return;
     }
