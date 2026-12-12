@@ -1,0 +1,7 @@
+node_modules
+state
+desktop
+test
+.git
+.github
+*.log

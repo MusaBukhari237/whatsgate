@@ -1,0 +1,20 @@
+# Run Whatsgate on any server with Docker:
+#   docker compose up -d
+#   docker compose logs whatsgate   # shows the first-run setup code
+# Put it behind HTTPS (Caddy, Traefik, Coolify, Cloudflare Tunnel) and set WHATSGATE_PUBLIC_URL.
+services:
+  whatsgate:
+    image: ghcr.io/musabukhari237/whatsgate:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "48731:48731"
+    environment:
+      WHATSGATE_PUBLIC_URL: "https://whatsgate.example.com"
+    volumes:
+      - whatsgate-data:/data
+    # Chromium needs more shared memory than Docker's default.
+    shm_size: "512mb"
+
+volumes:
+  whatsgate-data:
