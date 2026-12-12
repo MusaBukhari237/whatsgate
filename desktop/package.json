@@ -1,0 +1,51 @@
+{
+  "name": "whatsgate-desktop",
+  "productName": "Whatsgate",
+  "version": "2.0.0",
+  "description": "Whatsgate Desktop: your WhatsApp accounts, AI connections and approvals in one window, with notifications and a tray icon.",
+  "main": "main.js",
+  "author": "Musa Bukhari",
+  "license": "MIT",
+  "homepage": "https://github.com/MusaBukhari237/whatsgate",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.musabukhari.whatsgate",
+    "productName": "Whatsgate",
+    "copyright": "Copyright © Musa Bukhari",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "service.js", "badge.js", "panel/**", "build/icon.png", "build/icon.ico"],
+    "extraResources": [
+      { "from": "../src", "to": "server/src" },
+      { "from": "../web", "to": "server/web" },
+      { "from": "../package.json", "to": "server/package.json" },
+      { "from": "../package-lock.json", "to": "server/package-lock.json" },
+      { "from": "../install.ps1", "to": "server/install.ps1" },
+      { "from": "../uninstall.ps1", "to": "server/uninstall.ps1" },
+      { "from": "../LICENSE", "to": "server/LICENSE" },
+      { "from": "../README.md", "to": "server/README.md" }
+    ],
+    "protocols": [{ "name": "Whatsgate", "schemes": ["whatsgate"] }],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "Whatsgate-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Whatsgate",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
